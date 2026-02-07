@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kali Linux - Ultimate Command Simulation</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --taskbar-color: rgba(20, 20, 20, 0.85); /* Semi-transparent taskbar */
+            --window-bg: rgba(30, 30, 30, 0.85); /* Semi-transparent glass window */
+            --window-header: rgba(45, 45, 45, 0.9);
+            --kali-blue: #2d77b3;
+            --text-color: #e0e0e0;
+            --terminal-text: #00ff00;
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            /* Cyber-security / Matrix style Background */
+            background-image: url('https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=2070&auto=format&fit=crop'); 
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            font-family: var(--font-main); overflow: hidden; color: var(--text-color);
+        }
+
+        /* --- Boot Screen --- */
+        #boot-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9999; display: flex; flex-direction: column;
+            justify-content: flex-end; padding: 40px;
+            font-family: var(--font-mono); color: #fff; font-size: 1.2rem;
+        }
+        .boot-line { margin-bottom: 5px; opacity: 0; animation: fadeIn 0.1s forwards; }
+        .cursor-boot { display: inline-block; width: 10px; height: 20px; background: #fff; animation: blink 1s infinite; vertical-align: middle; }
+
+        /* --- Desktop & Windows --- */
+        #desktop { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 40px); padding: 20px; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 20px; }
+        
+        .desktop-icon { width: 80px; display: flex; flex-direction: column; align-items: center; cursor: pointer; padding: 5px; border-radius: 4px; transition: background 0.2s; text-align: center; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+        .desktop-icon:hover { background: rgba(255, 255, 255, 0.2); }
+        .desktop-icon i { font-size: 32px; margin-bottom: 8px; color: #fff; }
+        .desktop-icon.term i { color: var(--terminal-text); filter: drop-shadow(0 0 5px rgba(0,255,0,0.5)); }
+        .desktop-icon span { font-size: 12px; color: #fff; font-weight: 500; }
+
+        /* Frosted Glass Window Effect */
+        .window { 
+            position: absolute; 
+            background: var(--window-bg); 
+            border: 1px solid rgba(255,255,255,0.1); 
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6); 
+            backdrop-filter: blur(15px); /* The Glass Effect */
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 8px; 
+            display: flex; flex-direction: column; 
+            min-width: 300px; min-height: 200px; 
+            opacity: 0; transform: scale(0.95); transition: opacity 0.2s, transform 0.2s; visibility: hidden; overflow: hidden; 
+        }
+        
+        .window.open { opacity: 1; transform: scale(1); visibility: visible; }
+        .window.minimized { opacity: 0; transform: scale(0.8) translateY(200px); pointer-events: none; }
+        
+        .window-header { background: var(--window-header); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; cursor: grab; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .window-title { font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 8px; color: #fff; }
+        .window-controls button { background: transparent; border: none; color: #ccc; font-size: 14px; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: background 0.2s; }
+        .window-controls button:hover { background: rgba(255,255,255,0.2); color: #fff; }
+        .window-controls button.close-btn:hover { background: #ff4d4d; color: white; }
+        .window-content { flex: 1; overflow: auto; position: relative; }
+
+        /* --- Terminal --- */
+        .terminal-container { background: rgba(0, 0, 0, 0.9); color: var(--terminal-text); font-family: var(--font-mono); padding: 10px; height: 100%; font-size: 14px; overflow-y: auto; user-select: text; }
+        .output-line { margin-bottom: 2px; white-space: pre-wrap; word-break: break-all; }
+        .input-line { display: flex; margin-top: 5px; }
+        .prompt { color: #00bfff; margin-right: 8px; white-space: nowrap; font-weight: bold; }
+        #term-input { background: transparent; border: none; color: #fff; outline: none; flex: 1; font-family: var(--font-mono); font-size: 14px; }
+
+        /* --- Taskbar --- */
+        #taskbar { 
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 40px; 
+            background: var(--taskbar-color); 
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(255,255,255,0.1); 
+            display: flex; align-items: center; padding: 0 10px; z-index: 9000; 
+        }
+        #start-btn { background: rgba(255,255,255,0.1); color: #fff; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; margin-right: 15px; transition: background 0.2s; }
+        #start-btn:hover { background: var(--kali-blue); }
+        #task-list { flex: 1; display: flex; gap: 5px; }
+        .task-item { background: rgba(255,255,255,0.05); color: #ccc; padding: 5px 15px; border-radius: 4px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; max-width: 150px; border-bottom: 2px solid transparent; transition: background 0.2s; }
+        .task-item:hover { background: rgba(255,255,255,0.15); }
+        .task-item.active { background: rgba(255,255,255,0.2); border-bottom-color: var(--kali-blue); }
+        #clock { color: #fff; font-size: 14px; margin-left: 10px; font-family: var(--font-mono); font-weight: bold; }
+
+        /* --- Buttons --- */
+        .btn-action:hover { background: #555; }
+
+        /* --- Animations --- */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <!-- Boot Screen -->
+    <div id="boot-screen"></div>
+
+    <!-- Desktop -->
+    <div id="desktop">
+        <div class="desktop-icon term" onclick="os.openWindow('terminal')">
+            <i class="fas fa-terminal"></i><span>Terminal</span>
+        </div>
+        <div class="desktop-icon" onclick="os.openWindow('tools')">
+            <i class="fas fa-shield-alt"></i><span>Pen Tests</span>
+        </div>
+        <div class="desktop-icon" onclick="term.runCommand('cat /etc/os-release')">
+            <i class="fas fa-info-circle"></i><span>OS Info</span>
+        </div>
+    </div>
+
+    <!-- Window: Terminal -->
+    <div class="window" id="win-terminal" style="top: 50px; left: 50px; width: 750px; height: 500px;">
+        <div class="window-header" onmousedown="os.dragStart(event)">
+            <div class="window-title"><i class="fas fa-terminal"></i> <span id="win-title-user">root</span>@kali: ~</div>
+            <div class="window-controls">
+                <button onclick="os.minimizeWindow('terminal')"><i class="fas fa-minus"></i></button>
+                <button onclick="os.maximizeWindow('terminal')"><i class="fas fa-expand"></i></button>
+                <button class="close-btn" onclick="os.closeWindow('terminal')"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+        <div class="window-content">
+            <div class="terminal-container" id="term-output">
+                <div class="output-line">Welcome to Kali Linux 2024.1 (Rolling)</div>
+                <div class="output-line">System is ready.</div>
+                <br>
+            </div>
+            <div style="background:black; padding: 10px; border-top: 1px solid #333;">
+                <div class="input-line">
+                    <span class="prompt" id="term-prompt">root@kali:~#</span>
+                    <input type="text" id="term-input" autocomplete="off" spellcheck="false" autofocus>
+                </div>
+            </div>
+        </div>
+    </div>
+
+     <!-- Window: Pen Test Tools -->
+     <div class="window" id="win-tools" style="top: 120px; left: 200px; width: 450px; height: 350px;">
+        <div class="window-header" onmousedown="os.dragStart(event)">
+            <div class="window-title">Reconnaissance Tools</div>
+            <div class="window-controls">
+                 <button onclick="os.minimizeWindow('tools')"><i class="fas fa-minus"></i></button>
+                <button class="close-btn" onclick="os.closeWindow('tools')"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+        <div class="window-content" style="padding: 15px;">
+            <p style="margin-top:0; color:#ccc;">Run Reconnaissance Tools:</p>
+            <div style="display:grid; grid-template-columns: 1fr; gap:10px;">
+                <button class="btn-action" style="padding:8px; background:rgba(50,50,50,0.8); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; border-radius:4px;" onclick="term.runCommand('theHarvester -d google.com -l 100 -b google')">theHarvester</button>
+                <button class="btn-action" style="padding:8px; background:rgba(50,50,50,0.8); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; border-radius:4px;" onclick="term.runCommand('gobuster dir -u http://example.com -w /usr/share/wordlists/dirb/common.txt')">gobuster</button>
+                <button class="btn-action" style="padding:8px; background:rgba(50,50,50,0.8); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; border-radius:4px;" onclick="term.runCommand('nikto -h http://example.com')">nikto</button>
+                <button class="btn-action" style="padding:8px; background:rgba(50,50,50,0.8); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; border-radius:4px;" onclick="term.runCommand('sqlmap -u http://example.com/page?id=1 --dbs')">sqlmap</button>
+                <button class="btn-action" style="padding:8px; background:rgba(50,50,50,0.8); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; border-radius:4px;" onclick="term.runCommand('wpscan --url http://example.com/wordpress')">wpscan</button>
+                <button class="btn-action" style="padding:8px; background:rgba(50,50,50,0.8); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; border-radius:4px;" onclick="term.runCommand('dnsenum example.com')">dnsenum</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Taskbar -->
+    <div id="taskbar">
+        <button id="start-btn" onclick="os.showToast('Start menu simulated.')"><i class="fas fa-dragon"></i></button>
+        <div id="task-list"></div>
+        <div id="clock">12:00</div>
+    </div>
+
+    <script>
+        // --- File System State Simulation ---
+        const FileSystem = {
+            currentPath: ['/root'],
+            currentUser: 'root',
+            files: {
+                '/root': [
+                    { name: 'Desktop', type: 'dir' },
+                    { name: 'Documents', type: 'dir' },
+                    { name: 'Downloads', type: 'dir' },
+                    { name: 'file1.txt', type: 'file', content: 'Hello World' },
+                    { name: 'secret.txt', type: 'file', content: 'Password123' }
+                ]
+            },
+            getCurrentDirStr: function() {
+                if (this.currentUser === 'root' && this.currentPath.join('/') === '/root') return '~';
+                return this.currentPath.join('/');
+            },
+            addFile: function(name, type = 'file') {
+                const key = this.currentPath.join('/');
+                if (!this.files[key]) this.files[key] = [];
+                if (this.files[key].find(f => f.name === name)) return false; // Exists
+                this.files[key].push({ name: name, type: type });
+                return true;
+            },
+            removeFile: function(name) {
+                const key = this.currentPath.join('/');
+                if (!this.files[key]) return false;
+                const idx = this.files[key].findIndex(f => f.name === name);
+                if (idx === -1) return false;
+                this.files[key].splice(idx, 1);
+                return true;
+            }
+        };
+
+        // --- Mock Data Generators ---
+        const MockData = {
+            cpu: `Architecture:                    x86_64
+CPU op-mode(s):                  32-bit, 64-bit
+Byte Order:                      Little Endian
+Model name:                      Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz`,
+            
+            ps_aux: `USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+root         1  0.0  0.3  22508  5428 ?        Ss   10:20   0:02 /sbin/init
+root       456  0.0  0.5  36452  9234 ?        Ss   10:20   0:00 /usr/sbin/sshd
+kali       991  0.5  4.5 523412 76892 ?        Sl   10:23   1:20 /usr/lib/firefox/firefox`,
+
+            ip_a: `1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536
+    inet 127.0.0.1/8 scope host lo
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500
+    inet 192.168.1.15/24 brd 192.168.1.255 scope global dynamic eth0`,
+            
+            df: `Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda2       459G  128G  308G  30% /`,
+
+            os_release: `PRETTY_NAME="Kali GNU/Linux Rolling"
+NAME="Kali GNU/Linux"
+VERSION_ID="2023.4"
+VERSION="2023.4"
+VERSION_CODENAME=kali-rolling
+ID=kali
+ID_LIKE=debian
+HOME_URL="https://www.kali.org/"`
+        };
+
+        // --- Terminal Logic ---
+        class Terminal {
+            constructor() {
+                this.output = document.getElementById('term-output');
+                this.input = document.getElementById('term-input');
+                this.promptEl = document.getElementById('term-prompt');
+                this.history = [];
+                this.historyIndex = -1;
+
+                this.input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        const cmd = this.input.value;
+                        this.execute(cmd);
+                        this.input.value = '';
+                        this.history.push(cmd);
+                        this.historyIndex = this.history.length;
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (this.historyIndex > 0) {
+                            this.historyIndex--;
+                            this.input.value = this.history[this.historyIndex];
+                        }
+                    } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (this.historyIndex < this.history.length - 1) {
+                            this.historyIndex++;
+                            this.input.value = this.history[this.historyIndex];
+                        } else {
+                            this.historyIndex = this.history.length;
+                            this.input.value = '';
+                        }
+                    }
+                });
+                
+                this.updatePrompt();
+            }
+
+            updatePrompt() {
+                const symbol = FileSystem.currentUser === 'root' ? '#' : '$';
+                this.promptEl.textContent = `${FileSystem.currentUser}@kali:${FileSystem.getCurrentDirStr()}${symbol}`;
+                document.getElementById('win-title-user').textContent = FileSystem.currentUser;
+            }
+
+            print(text, color = '#00ff00') {
+                const line = document.createElement('div');
+                line.className = 'output-line';
+                line.style.color = color;
+                line.innerHTML = text; 
+                this.output.appendChild(line);
+                this.output.scrollTop = this.output.scrollHeight;
+            }
+
+            runCommand(cmdStr) {
+                this.input.value = cmdStr;
+                this.execute(cmdStr);
+                this.input.value = '';
+                os.openWindow('terminal');
+            }
+
+            async execute(cmdStr) {
+                this.print(`${this.promptEl.textContent} ${cmdStr}`, '#fff');
+                const args = cmdStr.trim().split(/\s+/);
+                const cmd = args[0].toLowerCase();
+                const target = args[1]; 
+                const flags = args.filter(a => a.startsWith('-'));
+
+                if (!cmd) return;
+
+                // --- USER MANAGEMENT ---
+                if (cmd === 'whoami') {
+                    this.print(FileSystem.currentUser);
+                    return;
+                }
+                if (cmd === 'id') {
+                    this.print(FileSystem.currentUser === 'root' ? 'uid=0(root) gid=0(root) groups=0(root)' : 'uid=1000(test) gid=1000(test) groups=1000(test),27(sudo)');
+                    return;
+                }
+                if (cmd === 'users') {
+                    this.print('root test kali');
+                    return;
+                }
+                if (cmd === 'groups') {
+                    this.print(FileSystem.currentUser === 'root' ? 'root' : 'test sudo');
+                    return;
+                }
+                if (cmd === 'passwd') {
+                    this.print("Changing password for " + FileSystem.currentUser + ".");
+                    this.print("Current password: ");
+                    this.print("New password: ");
+                    this.print("Retype new password: ");
+                    this.print("passwd: password updated successfully");
+                    return;
+                }
+                if (cmd === 'adduser') {
+                    if(!target) { this.print("Usage: adduser [username]"); return; }
+                    this.print(`Adding user '${target}' ...`);
+                    this.print(`Adding new group '${target}' (1001) ...`);
+                    this.print(`Adding new user '${target}' (1001) with group '${target}' ...`);
+                    this.print(`Creating home directory '/home/${target}' ...`);
+                    this.print(`Copying files from '/etc/skel' ...`);
+                    this.print("New password: *******\nRetype new password: *******\npasswd: password updated successfully");
+                    return;
+                }
+                if (cmd === 'deluser') {
+                    if(!target) { this.print("Usage: deluser [username]"); return; }
+                    if(target === 'root') { this.print("deluser: `root' cannot be removed."); return; }
+                    this.print(`Removing user '${target}' ...`);
+                    this.print(`Warning: group '${target}' not removed because it is not the primary group of user '${target}'.`);
+                    return;
+                }
+                if (cmd === 'su') {
+                    if(!target) { FileSystem.currentUser = 'root'; }
+                    else if (target === '-') { FileSystem.currentUser = FileSystem.currentUser === 'root' ? 'test' : 'root'; } // Toggle
+                    else { FileSystem.currentUser = target; }
+                    this.updatePrompt();
+                    return;
+                }
+                if (cmd === 'sudo') {
+                    if (args[1] === '-i') { FileSystem.currentUser = 'root'; this.updatePrompt(); return; }
+                    this.print("[sudo] password for " + FileSystem.currentUser + ": ");
+                    return;
+                }
+
+                // --- SYSTEM INFO ---
+                if (cmd === 'uptime') {
+                    this.print(` ${new Date().toTimeString().split(' ')[0]} up 2 days,  3:24,  2 users,  load average: 0.12, 0.15, 0.09`);
+                    return;
+                }
+                if (cmd === 'hostname') {
+                    this.print('kali');
+                    return;
+                }
+                if (cmd === 'reboot' || cmd === 'shutdown') {
+                    if (args[1] === 'now' || cmd === 'reboot') {
+                        this.print("System is going down for reboot NOW!");
+                        document.body.style.opacity = '0';
+                        setTimeout(() => location.reload(), 2000);
+                    }
+                    return;
+                }
+
+                // --- FILE SYSTEM ---
+                if (cmd === 'pwd') {
+                    this.print(FileSystem.currentPath.join('/'));
+                    return;
+                }
+                if (cmd === 'ls') {
+                    const currentFiles = FileSystem.files[FileSystem.currentPath.join('/')] || [];
+                    const isLong = flags.includes('-l') || flags.includes('-la') || flags.includes('-ll');
+                    const showAll = flags.includes('-a');
+                    
+                    let output = [];
+                    if (isLong) {
+                        output.push('total 24');
+                        if (showAll) output.push('drwx------ 2 root root 4096 Oct 25 10:20 .');
+                        if (showAll) output.push('drwxr-xr-x 3 root root 4096 Oct 25 10:15 ..');
+                        
+                        currentFiles.forEach(f => {
+                            const perms = f.type === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--';
+                            const color = f.type === 'dir' ? '#3498db' : '#fff';
+                            const suffix = f.type === 'dir' ? '/' : '';
+                            output.push(`<span style="color:#aaa">${perms} root root 4096 Oct 25 10:20</span> <span style="color:${color}">${f.name}${suffix}</span>`);
+                        });
+                    } else {
+                        if (showAll) output.push('.');
+                        if (showAll) output.push('..');
+                        currentFiles.forEach(f => {
+                            const color = f.type === 'dir' ? '#3498db' : '#fff';
+                            const suffix = f.type === 'dir' ? '/' : '';
+                            output.push(`<span style="color:${color}">${f.name}${suffix}</span>`);
+                        });
+                        output = [output.join('  ')];
+                    }
+                    
+                    output.forEach(o => this.print(o));
+                    return;
+                }
+                if (cmd === 'cd') {
+                    if (!target || target === '~') { 
+                        FileSystem.currentPath = ['/root']; 
+                    } else if (target === '..') {
+                        if (FileSystem.currentPath.length > 1) FileSystem.currentPath.pop();
+                    } else {
+                        FileSystem.currentPath.push(target);
+                    }
+                    this.updatePrompt();
+                    return;
+                }
+                if (cmd === 'mkdir') {
+                    if (!target) { this.print("mkdir: missing operand"); return; }
+                    if (FileSystem.addFile(target, 'dir')) this.print("");
+                    else this.print(`mkdir: cannot create directory ‘${target}’: File exists`);
+                    return;
+                }
+                if (cmd === 'rmdir') {
+                    if (!target) { this.print("rmdir: missing operand"); return; }
+                    if (FileSystem.removeFile(target)) this.print("");
+                    else this.print(`rmdir: failed to remove ‘${target}’: No such file or directory`);
+                    return;
+                }
+                if (cmd === 'touch') {
+                    if (!target) { this.print("touch: missing file operand"); return; }
+                    FileSystem.addFile(target, 'file');
+                    return;
+                }
+                if (cmd === 'rm') {
+                    if (!target) { this.print("rm: missing operand"); return; }
+                    if (flags.includes('-rf') || flags.includes('-r') || flags.includes('-f')) {
+                        FileSystem.removeFile(target);
+                    } else {
+                        FileSystem.removeFile(target);
+                    }
+                    return;
+                }
+                if (cmd === 'cp') {
+                     if (!target) { this.print("cp: missing file operand"); return; }
+                     const targetFile = args[2] || `${target}.copy`;
+                     FileSystem.addFile(targetFile, 'file');
+                     this.print(`'${target}' -> '${targetFile}'`);
+                     return;
+                }
+                if (cmd === 'mv') {
+                     if (!target) { this.print("mv: missing file operand"); return; }
+                     const targetFile = args[2];
+                     if (!targetFile) { this.print("mv: missing destination file operand"); return; }
+                     FileSystem.removeFile(target);
+                     FileSystem.addFile(targetFile, 'file'); // Simplified
+                     this.print(`renamed '${target}' -> '${targetFile}'`);
+                     return;
+                }
+                if (['cat', 'less', 'head', 'tail'].includes(cmd)) {
+                    if (!target) { this.print(`${cmd}: missing file operand`); return; }
+                    const currentFiles = FileSystem.files[FileSystem.currentPath.join('/')] || [];
+                    const file = currentFiles.find(f => f.name === target);
+                    
+                    if (file && file.type === 'file') {
+                        this.print(file.content || "File is empty.");
+                    } else {
+                        // Check for special files
+                        if (target === '/etc/os-release') {
+                            this.print(MockData.os_release);
+                        } else {
+                            this.print(`${cmd}: ${target}: No such file or directory`);
+                        }
+                    }
+                    return;
+                }
+                if (cmd === 'find') {
+                    this.print(".");
+                    this.print(`./${target}`);
+                    this.print(`./Documents/${target}`);
+                    return;
+                }
+                if (cmd === 'locate') {
+                    this.print(`/home/${FileSystem.currentUser}/${target}`);
+                    this.print(`/var/log/${target}`);
+                    return;
+                }
+
+                // --- MONITORING & PROCESS ---
+                if (cmd === 'ps') {
+                    this.print(`  PID TTY          TIME CMD`);
+                    this.print(`  123 pts/0    00:00:01 bash`);
+                    this.print(`  456 pts/0    00:00:05 sshd`);
+                    return;
+                }
+                if (cmd === 'top' || cmd === 'htop') {
+                    this.print(`top - ${new Date().toLocaleTimeString()} up 2 days,  3:24,  2 users,  load average: 0.12`);
+                    this.print(`Tasks:   5 total,   1 running,   4 sleeping,   0 stopped,   0 zombie`);
+                    this.print(`%Cpu(s):  2.3 us,  1.0 sy,  0.0 ni, 96.5 id,  0.2 wa`);
+                    this.print(`MiB Mem:   16000.0 total,   8000.0 free,   5000.0 used`);
+                    this.print(`\n  PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM`);
+                    this.print(MockData.ps_aux);
+                    return;
+                }
+                if (cmd === 'jobs') {
+                    this.print("No current jobs");
+                    return;
+                }
+                if (cmd === 'bg' || cmd === 'fg') {
+                    this.print("bash: bg: no such job");
+                    return;
+                }
+                if (cmd === 'kill' || cmd === 'killall') {
+                    if (!target) { this.print("kill: missing operand"); return; }
+                    this.print(``);
+                    return;
+                }
+                if (cmd === 'watch') {
+                    this.print("Every 1.0s: ps\n  PID TTY          TIME CMD\n  123 pts/0    00:00:01 bash");
+                    this.print("Press Ctrl-C to stop"); // Simulated stop
+                    return;
+                }
+
+                // --- NETWORKING ---
+                if (cmd === 'ip') {
+                    if (target === 'a' || target === 'addr') { this.print(MockData.ip_a); return; }
+                    if (target === 'r' || target === 'route') { this.print("default via 192.168.1.1 dev eth0"); return; }
+                    this.print("Usage: ip [ OPTIONS ] OBJECT { COMMAND | help }");
+                    return;
+                }
+                if (cmd === 'ifconfig' || cmd === 'iwconfig') {
+                    this.print("eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500\n        inet 192.168.1.15  netmask 255.255.255.0");
+                    return;
+                }
+                if (cmd === 'nmcli') {
+                    this.print("eth0: connected to Wired connection 1\n        'Wired connection 1'\n        ethernet (e1000e), 00:1A:2B:3C:4D:5E, hw, mtu 1500\n        ip4 192.168.1.15/24");
+                    return;
+                }
+                if (cmd === 'ping') {
+                    const host = target || 'google.com';
+                    this.print(`PING ${host} (142.250.185.78) 56(84) bytes of data.`);
+                    this.print(`64 bytes from ${host}: icmp_seq=1 ttl=117 time=14.2 ms`);
+                    this.print(`64 bytes from ${host}: icmp_seq=2 ttl=117 time=15.1 ms`);
+                    return;
+                }
+                if (cmd === 'traceroute') {
+                    const host = target || 'google.com';
+                    this.print(`traceroute to ${host}, 30 hops max, 60 byte packets`);
+                    this.print(` 1  _gateway (192.168.1.1)  1.234 ms`);
+                    this.print(` 2  10.0.0.1 (10.0.0.1)  12.452 ms`);
+                    return;
+                }
+                if (cmd === 'arp') {
+                    this.print("Address                  HWtype  HWaddress           Flags Mask            Iface");
+                    this.print("192.168.1.1              ether   a0:b1:c2:d3:e4:f5   C                     eth0");
+                    return;
+                }
+                if (cmd === 'netstat' || cmd === 'ss') {
+                    this.print("Active Internet connections (servers and established)\nProto Recv-Q Send-Q Local Address           Foreign Address         State");
+                    this.print("tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN");
+                    this.print("tcp        0      0 192.168.1.15:50442      172.217.16.78:443      ESTABLISHED");
+                    return;
+                }
+                if (cmd === 'route') {
+                    this.print("Kernel IP routing table\nDestination     Gateway         Genmask         Flags Metric Ref    Use Iface\n0.0.0.0         192.168.1.1     0.0.0.0         UG    0      0        0 eth0");
+                    return;
+                }
+                if (cmd === 'nmap') {
+                     if(!target) { this.print("Starting Nmap 7.94 ( https://nmap.org )\nUsage: nmap [Scan Type(s)] [Options] {target specification}"); return; }
+                     this.print(`Starting Nmap 7.94 at ${new Date().toLocaleTimeString()}`);
+                     this.print(`Scanning ${target} [1000 ports]`);
+                     await new Promise(r => setTimeout(r, 1000));
+                     this.print(`Discovered open port 80/tcp on ${target}`);
+                     this.print(`Discovered open port 22/tcp on ${target}`);
+                     this.print(`PORT   STATE SERVICE\n80/tcp open  http\n22/tcp open  ssh`);
+                     return;
+                }
+                if (cmd === 'whois') {
+                    this.print("Domain Name: EXAMPLE.COM\nRegistry Domain ID: 2334543_DOMAIN_COM-VRSN\nUpdated Date: 2023-01-01T00:00:00Z");
+                    return;
+                }
+                if (cmd === 'dig' || cmd === 'nslookup') {
+                    const domain = target || 'google.com';
+                    this.print(`; <<>> DiG 9.18.12-1-Debian <<>> ${domain}\n;; QUESTION SECTION:\n;${domain}.			IN	A\n;; ANSWER SECTION:\n${domain}.	300	IN	A	142.250.185.78`);
+                    return;
+                }
+
+                // --- RECONNAISSANCE TOOLS ---
+                if (cmd === 'theharvester') {
+                    this.print("*******************************************************************");
+                    this.print("*  TheHarvester Version 3.2.0                                 *");
+                    this.print("*  Coded by Christian Martorella                               *");
+                    this.print("*  Edge-Security Research                                      *");
+                    this.print("*******************************************************************\n");
+                    this.print("[-] Starting harvesting process for domain: " + (target || 'google.com'));
+                    this.print("[-] Searching in Google:");
+                    this.print("[-] Emails found:");
+                    this.print("    admin@google.com");
+                    this.print("    support@google.com");
+                    this.print("[-] Hosts found:");
+                    this.print("    142.250.185.78");
+                    this.print("[-] Searching in PGP:");
+                    this.print("[-] No hosts found.");
+                    return;
+                }
+                if (cmd === 'dnsenum') {
+                    this.print("dnsenum " + (target || 'google.com'));
+                    this.print("-----");
+                    this.print("Host's addresses:");
+                    this.print("142.250.185.78");
+                    this.print("Name Servers:");
+                    this.print("ns1.google.com");
+                    return;
+                }
+                if (cmd === 'recon-ng') {
+                    this.print("    _/      _/  _/    _/  _/  _/    _/  _/  _/  _/");
+                    this.print("   _/  _/  _/  _/_  _/    _/  _/  _/    _/  _/    ");
+                    this.print("  _/  _/  _/  _/  _/  _/  _/  _/  _/    _/  _/  _/");
+                    this.print(" _/  _/  _/  _/    _/  _/  _/  _/    _/  _/    _/");
+                    this.print("--------------------------------------------------\n    Version: 6.5.4\n    Release Date: 2023-01-01");
+                    this.print(" [*] Module 'mappings/vulners' not installed.");
+                    return;
+                }
+                if (cmd === 'nikto') {
+                    this.print("- Nikto v2.1.6");
+                    this.print("---------------------------------------------------------------------------");
+                    this.print("+ Target IP:          192.168.1.10");
+                    this.print("+ Target Hostname:    " + (target ? target.split('-h')[1] || target : 'example.com'));
+                    this.print("+ Target Port:        80");
+                    this.print("+ Start Time:         " + new Date().toISOString());
+                    this.print("---------------------------------------------------------------------------");
+                    this.print("+ Server: Apache/2.4.41");
+                    this.print("+ The anti-clickjacking X-Frame-Options header is not present.");
+                    this.print("+ Uncommon header 'x-powered-by' found: PHP/8.1.2");
+                    return;
+                }
+                if (cmd === 'gobuster') {
+                    this.print("Gobuster v3.1.0");
+                    this.print("by OJ Reeves (@TheColonial) & Christian Mehlmauer (@firefart)");
+                    this.print("===============================================================");
+                    this.print("http://" + (target ? target.split('-u')[1].split('-w')[0] : "example.com") + " (Status: 200) [Size: 1234]");
+                    this.print("/admin (Status: 301) [Size: 332]");
+                    this.print("/login (Status: 200) [Size: 4521]");
+                    this.print("/images (Status: 301) [Size: 321]");
+                    this.print("===============================================================");
+                    return;
+                }
+                if (cmd === 'dirb') {
+                    this.print("---- Scanning URL: " + (target || "http://example.com") + " ----");
+                    this.print("+ http://example.com/index.php (CODE:200|SIZE:1234)");
+                    this.print("+ http://example.com/css (CODE:301|SIZE:312)");
+                    this.print("==> DIRECTORY: http://example.com/images/");
+                    return;
+                }
+                if (cmd === 'sqlmap') {
+                    this.print("        ___\n       __H__\n ___ ___[(]_____ ___ ___  {1.6.12#stable}\n|_ -| . [.]     | .'| . |\n|___|_  [)]_|_|_|__,|  _|\n      |V|       |_|   http://sqlmap.org");
+                    this.print("\n[*] starting @ " + new Date().toISOString());
+                    this.print("[*] testing connection to the target URL");
+                    this.print("[!] heuristic (basic) test shows that GET parameter 'id' might be injectable");
+                    this.print("[*] testing if GET parameter 'id' is dynamic");
+                    this.print("[!] GET parameter 'id' appears to be dynamic");
+                    return;
+                }
+                if (cmd === 'wpscan') {
+                    this.print("_______________________________________________________________");
+                    this.print("        __         _______   _______");
+                    this.print("       /\\ \\       |  ____ \\ |  ___  \\");
+                    this.print("      /  \\ \\      | |    | || |   | |");
+                    this.print("     / /\\ \\ \\     | |____| || |___| |");
+                    this.print("    / /  \\ \\ \\    |  ______ |  ___  /");
+                    this.print("   / /    \\ \\ \\   | |    | || |   \\ \\");
+                    this.print("  /_/      \\_\\ \\  | |____| || |    \\ \\");
+                    this.print("               \\_\\ |_______/ |_|     \\_\\");
+                    this.print("               WordPress Security Scanner by WPScan\n");
+                    this.print("i) User(s) Identified:");
+                    this.print("[+] admin");
+                    this.print("[!] Weak Passwords found (Use --enumerate-u to list)");
+                    return;
+                }
+
+                // --- HARDWARE ---
+                if (cmd === 'df' || cmd === 'du') {
+                    if (flags.includes('-h') || cmd === 'du') {
+                        if (cmd === 'du') this.print(`4.0K\t./file1.txt\n12M\t./Downloads`);
+                        else this.print(MockData.df);
+                    } else {
+                        this.print(MockData.df);
+                    }
+                    return;
+                }
+                if (cmd === 'lsblk') {
+                    this.print("NAME   MAJ:MIN RM   SIZE RO TYPE MOUNTPOINT");
+                    this.print("sda      8:0    0 465.8G  0 disk ");
+                    this.print("├─sda1   8:1    0   512M  0 part /boot/efi");
+                    this.print("└─sda2   8:2    0 465.3G  0 part /");
+                    this.print("sr0     11:0    1  1024M  0 rom  ");
+                    return;
+                }
+                if (cmd === 'mount') {
+                    this.print("/dev/sda2 on / type ext4 (rw,relatime,errors=remount-ro)");
+                    this.print("/dev/sda1 on /boot/efi type vfat (rw,relatime,fmask=0077,dmask=0077,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro)");
+                    return;
+                }
+                if (cmd === 'umount') {
+                    this.print("");
+                    return;
+                }
+                if (cmd === 'free') {
+                    if (flags.includes('-h')) {
+                         this.print("               total        used        free      shared  buff/cache   available\nMem:           15Gi       5.1Gi       7.8Gi       520Mi       2.6Gi       9.0Gi\nSwap:         2.0Gi          0B       2.0Gi");
+                    } else {
+                        this.print("Mem:        16383796 total,  8654200 free,  5189234 used");
+                    }
+                    return;
+                }
+                if (cmd === 'uname') {
+                    if (flags.includes('-a')) this.print(`Linux kali 6.5.0-kali-amd64 #1 SMP PREEMPT Debian 1:6.5.6-1kali1 (2023-10-10) x86_64 GNU/Linux`);
+                    else this.print(`Linux`);
+                    return;
+                }
+                if (cmd === 'lsusb') {
+                    this.print("Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub");
+                    this.print("Bus 001 Device 003: ID 046d:c52b Logitech, Inc. Unifying Receiver");
+                    return;
+                }
+                if (cmd === 'lspci') {
+                    this.print("00:00.0 Host bridge: Intel Corporation Xeon E3-1200 v5/E3-1500 v5/6th Gen Core Processor Host Bridge");
+                    this.print("01:00.0 VGA compatible controller: NVIDIA Corporation GM107M [GeForce GTX 950M]");
+                    return;
+                }
+
+                if (cmd === 'clear') {
+                    this.output.innerHTML = '';
+                    return;
+                }
+
+                this.print(`bash: ${cmd}: command not found`, 'red');
+            }
+        }
+
+        const term = new Terminal();
+
+        // --- OS Manager ---
+        const os = {
+            zIndex: 100,
+            dragOffset: { x:0, y:0 },
+            activeWin: null,
+
+            init: function() {
+                this.updateClock();
+                setInterval(() => this.updateClock(), 1000);
+            },
+
+            updateClock: function() {
+                document.getElementById('clock').textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            },
+
+            openWindow: function(id) {
+                const win = document.getElementById(`win-${id}`);
+                win.classList.add('open');
+                win.classList.remove('minimized');
+                this.bringToFront(win);
+                if (id === 'terminal') document.getElementById('term-input').focus();
+                this.updateTaskbar(id, true);
+            },
+
+            closeWindow: function(id) {
+                const win = document.getElementById(`win-${id}`);
+                win.classList.remove('open');
+                this.updateTaskbar(id, false);
+            },
+            
+            minimizeWindow: function(id) {
+                const win = document.getElementById(`win-${id}`);
+                win.classList.add('minimized');
+                win.classList.remove('open');
+            },
+
+            maximizeWindow: function(id) {
+                const win = document.getElementById(`win-${id}`);
+                if(win.style.width === '100%') {
+                    win.style.cssText = '';
+                } else {
+                    win.style.top = '0'; win.style.left='0';
+                    win.style.width = '100%'; win.style.height = 'calc(100% - 40px)';
+                }
+            },
+
+            bringToFront: function(winEl) {
+                this.zIndex++;
+                winEl.style.zIndex = this.zIndex;
+                
+                const id = winEl.id.replace('win-', '');
+                document.querySelectorAll('.task-item').forEach(t => {
+                    t.classList.remove('active');
+                    if(t.id === `task-${id}`) t.classList.add('active');
+                });
+            },
+
+            updateTaskbar: function(id, isOpen) {
+                const list = document.getElementById('task-list');
+                let task = document.getElementById(`task-${id}`);
+                if (isOpen && !task) {
+                    task = document.createElement('div');
+                    task.id = `task-${id}`;
+                    task.className = 'task-item active';
+                    task.innerHTML = `<i class="fas fa-window-maximize"></i> ${id.charAt(0).toUpperCase() + id.slice(1)}`;
+                    task.onclick = () => {
+                        const win = document.getElementById(`win-${id}`);
+                        if (win.classList.contains('minimized')) this.openWindow(id);
+                        else if (win.style.zIndex == this.zIndex) this.minimizeWindow(id);
+                        else this.bringToFront(win);
+                    };
+                    list.appendChild(task);
+                } else if (!isOpen && task) {
+                    task.remove();
+                }
+            },
+            
+            showToast: function(msg) {
+                alert(msg);
+            },
+
+            dragStart: function(e) {
+                const win = e.target.closest('.window');
+                if (!win) return;
+                os.bringToFront(win);
+                
+                let rect = win.getBoundingClientRect();
+                os.dragOffset.x = e.clientX - rect.left;
+                os.dragOffset.y = e.clientY - rect.top;
+                
+                document.addEventListener('mousemove', os.dragMove);
+                document.addEventListener('mouseup', os.dragEnd);
+            },
+            
+            dragMove: function(e) {
+                const win = document.querySelector(`.window[style*="z-index: ${os.zIndex}"]`);
+                if (!win) return;
+                win.style.left = (e.clientX - os.dragOffset.x) + 'px';
+                win.style.top = (e.clientY - os.dragOffset.y) + 'px';
+            },
+            
+            dragEnd: function() {
+                document.removeEventListener('mousemove', os.dragMove);
+                document.removeEventListener('mouseup', os.dragEnd);
+            }
+        };
+
+        // --- Boot Sequence ---
+        function boot() {
+            const bootScreen = document.getElementById('boot-screen');
+            const logs = [
+                "[ OK ] Started Show Plymouth Boot Screen.",
+                "[ OK ] Reached target Paths.",
+                "[ OK ] Reached target Basic System.",
+                "[ OK ] Started Kali Linux ISO Login.",
+                "Starting network... OK",
+                "Mounting root filesystem... OK",
+                "Starting graphical interface..."
+            ];
+
+            let delay = 0;
+            logs.forEach(log => {
+                setTimeout(() => {
+                    const line = document.createElement('div');
+                    line.className = 'boot-line';
+                    line.textContent = log;
+                    bootScreen.appendChild(line);
+                }, delay);
+                delay += Math.random() * 400 + 200;
+            });
+
+            setTimeout(() => {
+                const cursor = document.createElement('div');
+                cursor.className = 'cursor-boot';
+                bootScreen.appendChild(cursor);
+                setTimeout(() => {
+                    bootScreen.style.opacity = '0';
+                    setTimeout(() => {
+                        bootScreen.style.display = 'none';
+                        os.openWindow('terminal');
+                    }, 1000);
+                }, 800);
+            }, delay + 500);
+        }
+
+        window.onload = () => { os.init(); boot(); };
+
+    </script>
+</body>
+</html>
